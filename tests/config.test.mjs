@@ -325,3 +325,46 @@ test("libraries can be unassigned or granted to a Telegram group and a Discord s
     assert.equal((await change(legacy.DISCORD_CHANNELS, { remove: "yes" })).status, 200);
     assert.equal((await change(server + ":" + other, { remove: "yes" })).status, 409);
 });
+
+test("one-shot channel enablement preserves all existing settings and reads back routing", async t => {
+    const { module: { enableChannel } } = await runnerImport("./src/migrations/discord-channel.ts");
+    const { DB, load, legacy } = await workspace(t);
+    const env = await load();
+    const app = env.config.discord[0];
+    const [guild] = legacy.DISCORD_CHANNELS.split(":");
+    const channel = "123000000000000002";
+    const job = { bot: app.key, guild, channel, revision: env.revision, state: "enable-channel", expires: Date.now()/1000+600 };
+    const enqueue = () => DB.prepare("INSERT OR REPLACE INTO settings VALUES(11,?)").bind(JSON.stringify(job)).run();
+    const result = () => JSON.parse(DB.prepare("SELECT value FROM settings WHERE id=11").first("value"));
+    let visible = false;
+    const api = t.mock.method(globalThis, "fetch", async (url, init) => {
+        assert.equal(init.method, "GET");
+        const path = new URL(url).pathname;
+        if (path.endsWith("/users/@me/guilds")) return Response.json([{ id: guild, name: "Test", permissions: "68608" }]);
+        if (path.endsWith("/members/" + app.id)) return Response.json({ user: { id: app.id }, roles: [] });
+        if (path.endsWith("/channels")) return Response.json([
+            { type: 0, id: "123000000000000123", name: "unrelated" },
+            { type: 0, id: channel, name: "private", permission_overwrites: [
+                { id: guild, deny: "1024", allow: "0", type: 0 },
+                { id: app.id, allow: visible ? "1024" : "0", deny: "0", type: 1 },
+            ] },
+        ]);
+        throw Error("Unexpected API");
+    });
+    enqueue();
+    await enableChannel(env);
+    assert.equal(result().state, "permissions");
+    assert.deepEqual((await load()).config, env.config);
+    visible = true;
+    enqueue();
+    await enableChannel(env);
+    assert.deepEqual(result(), { state: "verified", added: true, ping: true, ask: true, history: false, manage: false });
+    const after = (await load()).config;
+    const added = after.groups.pop();
+    assert.equal(added.id, guild + ":" + channel);
+    assert.deepEqual(added.flags, [true,false,true,false]);
+    assert.deepEqual(after, env.config);
+    const count = api.mock.callCount();
+    await enableChannel(env);
+    assert.equal(api.mock.callCount(), count);
+});
