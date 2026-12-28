@@ -21,7 +21,7 @@ Grant the bot permission to restrict members. When both welcome and verification
 
 D1 keeps the latest challenge per bot, group and member. Leaving or a manual restriction change invalidates the old challenge. There is no automatic unmute timer. When disabling verification, check outstanding mutes and run **Initialize bot** if needed. Resolve failed permission changes manually. Keep exactly one `{user}` in each of the three welcome and verification messages.
 
-If the original prompt is missing, send `/verify` in a private chat with the bot that issued it. Tap a group to complete verification. The bot lists up to 20 of your most recently joined groups awaiting verification, showing IDs when titles are unavailable. This leaves the timer and any original group button intact.
+If the original prompt is missing, send `/verify` in a private chat with the bot that issued it. Tap a group to complete verification. Send `/verify` again to see the remaining groups. The bot lists up to 20 of your most recently joined groups awaiting verification, showing IDs when titles are unavailable. This leaves the timer and any original group button intact.
 
 Under **Default rules → Welcome**, choose 7 days (default) or 30 days, or enter any whole number of days from 1 to 3650. Groups can override the bot setting. Changes apply to all pending checks, measured from the latest join time. Members listed under **Verification → Overdue** can still verify. Confirming **Remove overdue member** checks the current challenge, timeout and mute before removing them. They may rejoin after five minutes. Telegram may clear their messages.
 

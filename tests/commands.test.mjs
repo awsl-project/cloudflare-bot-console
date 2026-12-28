@@ -281,7 +281,7 @@ test("private /verify only restores the selected current challenge for this bot 
             return { status: "restricted", is_member: true, until_date: 0, can_send_messages: false };
         if (method === "restrictChatMember") restored.push([args.chat_id, args.user_id]);
         if (method === "answerCallbackQuery" && args.text.includes("验证成功")) throw new Error("Query expired");
-        if (method === "editMessageReplyMarkup" || method === "editMessageText") edits.push(args.chat_id);
+        if (method === "editMessageText") edits.push(args);
         if (method === "editMessageText" && args.chat_id < 0) throw new Error("Original message deleted");
         return true;
     });
@@ -314,7 +314,9 @@ test("private /verify only restores the selected current challenge for this bot 
     await press(second);
     await press(second);
     assert.deepEqual(restored, [[-3, 5]]);
-    assert.deepEqual(edits, [5, -3]);
+    assert.deepEqual(edits.map(edit => edit.chat_id), [5, -3]);
+    assert.deepEqual(edits[0].reply_markup.inline_keyboard, []);
+    assert.match(edits[0].text, /\/verify/);
     DB.prepare("UPDATE verifications SET challenge=? WHERE status='pending'").bind(crypto.randomUUID()).run();
     await press(first);
     assert.equal(restored.length, 1);

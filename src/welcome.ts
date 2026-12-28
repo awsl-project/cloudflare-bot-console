@@ -118,8 +118,8 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         const expired = chinese(user.language_code) ? "验证已失效" : "Verification has expired.";
         if (!msg || !("text" in msg) || msg.from?.id !== ctx.botInfo.id) return ctx.answerCbQuery(expired);
         const keyboard = msg.reply_markup?.inline_keyboard ?? [];
-        const row = keyboard.findIndex(([button]) => button && "callback_data" in button && button.callback_data === data);
-        if (row < 0) return ctx.answerCbQuery(expired);
+        if (!keyboard.some(([button]) => button && "callback_data" in button && button.callback_data === data))
+            return ctx.answerCbQuery(expired);
 
         let chat = msg.chat.id;
         let mid = msg.message_id;
@@ -145,11 +145,12 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             "verification", { result: "verified" });
         await ctx.answerCbQuery(copy.success).catch(() => console.warn("Could not answer verification callback"));
         if (msg.chat.type === "private") {
-            const remaining = keyboard.filter((_, i) => i !== row);
-            const edit = remaining.length
-                ? ctx.editMessageReplyMarkup({ inline_keyboard: remaining })
-                : ctx.editMessageText(copy.success);
-            await edit.catch(() => console.warn("Could not update private verification message"));
+            const next = chinese(user.language_code)
+                ? "再次发送 /verify 可验证其他群组。"
+                : "Send /verify again to verify other groups.";
+            await ctx.editMessageText(keyboard.length > 1 ? copy.success + "\n" + next : copy.success, {
+                reply_markup: { inline_keyboard: [] },
+            }).catch(() => console.warn("Could not update private verification message"));
         }
         await ctx.telegram.editMessageText(chat, mid, undefined,
             join(copy.verified.split("{user}"), mention(user.first_name, user)),
