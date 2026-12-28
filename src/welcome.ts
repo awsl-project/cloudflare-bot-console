@@ -7,7 +7,7 @@ import { message } from "telegraf/filters";
 import { join, mention } from "telegraf/format";
 import type { ChatMember } from "telegraf/types";
 import type { Bindings } from "./type";
-import { isMuted, Verification } from "./verification";
+import { isMuted, privateVerificationSql, Verification } from "./verification";
 
 function absent(member: ChatMember) {
     return member.status === "left" || member.status === "kicked" ||
@@ -128,7 +128,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             chat = Number(target);
             const pending = await env.DB.prepare(`
                 SELECT message_id FROM verifications WHERE bot_id=? AND chat_id=? AND user_id=? AND challenge=?
-                AND status='pending' AND message_id IS NOT NULL
+                AND ${privateVerificationSql}
             `).bind(ctx.botInfo.id, chat, user.id, challenge).first<number>("message_id");
             if (!pending) return ctx.answerCbQuery(expired);
             mid = pending;
@@ -143,7 +143,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         if (!await session.restore(challenge, mid)) return ctx.answerCbQuery(copy.unavailable);
         await audit(env.DB, { scope, sender: String(user.id), mid, rev: ctx.update.update_id },
             "verification", { result: "verified" });
-        await ctx.answerCbQuery(copy.success);
+        await ctx.answerCbQuery(copy.success).catch(() => console.warn("Could not answer verification callback"));
         if (msg.chat.type === "private") {
             const remaining = keyboard.filter((_, i) => i !== row);
             const edit = remaining.length

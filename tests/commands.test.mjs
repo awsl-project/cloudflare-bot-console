@@ -274,11 +274,14 @@ test("private /verify only restores the selected current challenge for this bot 
     const chat = { id: from.id, type: "private" };
     const restored = [];
     const replies = [];
+    const edits = [];
     t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
         if (method === "sendMessage") replies.push(args);
         if (method === "getChatMember")
             return { status: "restricted", is_member: true, until_date: 0, can_send_messages: false };
         if (method === "restrictChatMember") restored.push([args.chat_id, args.user_id]);
+        if (method === "answerCallbackQuery" && args.text.includes("验证成功")) throw new Error("Query expired");
+        if (method === "editMessageReplyMarkup" || method === "editMessageText") edits.push(args.chat_id);
         if (method === "editMessageText" && args.chat_id < 0) throw new Error("Original message deleted");
         return true;
     });
@@ -297,12 +300,21 @@ test("private /verify only restores the selected current challenge for this bot 
     const press = (button, user = from) => bot.handleUpdate({
         update_id: 2, callback_query: { id: "query", from: user, message, data: button.callback_data },
     });
-    const [first, second] = buttons;
+    const first = buttons.find(b => b.text === "Group A");
+    const second = buttons.find(b => b.text === "Group B");
     await press(second, { ...from, id: 6 });
+    DB.prepare("UPDATE verifications SET status='verifying', updated_at=unixepoch() WHERE chat_id=-3").run();
+    await request();
+    assert.equal(replies.at(-1).reply_markup.inline_keyboard.length, 1);
+    await press(second);
     assert.deepEqual(restored, []);
+    DB.prepare("UPDATE verifications SET updated_at=unixepoch()-91 WHERE chat_id=-3").run();
+    await request();
+    assert.equal(replies.at(-1).reply_markup.inline_keyboard.length, 2);
     await press(second);
     await press(second);
-    assert.deepEqual(restored, [[second.text === "Group A" ? -2 : -3, 5]]);
+    assert.deepEqual(restored, [[-3, 5]]);
+    assert.deepEqual(edits, [5, -3]);
     DB.prepare("UPDATE verifications SET challenge=? WHERE status='pending'").bind(crypto.randomUUID()).run();
     await press(first);
     assert.equal(restored.length, 1);

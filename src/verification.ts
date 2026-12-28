@@ -9,6 +9,9 @@ export const verificationDaysSql = `coalesce((SELECT coalesce(
     json_extract(profile, '$.rules.verificationDays'))
     FROM bot_profiles WHERE id=cast(verifications.bot_id AS TEXT)), ${verificationDayPresets[0]})`;
 
+const staleClaimSql = "(status='verifying' AND updated_at < unixepoch()-90)";
+export const privateVerificationSql = `message_id IS NOT NULL AND (status='pending' OR ${staleClaimSql})`;
+
 async function verifying(env: Bindings, telegram: Telegram) {
     const bot = await profile(env, idOf(telegram.token));
     return new Set(telegramGroups(env,bot.id).filter(g => effectiveRules(bot, g.id).switches.verify).map(g => g.id));
@@ -20,7 +23,7 @@ export async function pendingVerifications(env: Bindings, telegram: Telegram, us
     const { results } = await env.DB.prepare(`
         SELECT chat_id, challenge, (SELECT json_extract(value, '$."telegram:' || chat_id || '"')
             FROM settings WHERE id=4) AS title
-        FROM verifications WHERE bot_id=? AND user_id=? AND status='pending' AND message_id IS NOT NULL
+        FROM verifications WHERE bot_id=? AND user_id=? AND ${privateVerificationSql}
         AND chat_id IN (SELECT value FROM json_each(?)) ORDER BY event_date DESC LIMIT 20
     `).bind(Number(idOf(telegram.token)), user, JSON.stringify([...chats].map(Number)))
         .all<{ chat_id: number; challenge: string; title: string | null }>();
@@ -126,7 +129,7 @@ export class Verification {
         const claim = await this.db.prepare(`
             UPDATE verifications SET status='verifying', updated_at=unixepoch()
             WHERE bot_id=? AND chat_id=? AND user_id=? AND challenge=? AND message_id IS ?
-            AND (status=? OR (status='verifying' AND updated_at < unixepoch()-90))
+            AND (status=? OR ${staleClaimSql})
         `).bind(...this.key, challenge, messageId, initial).run();
         if (!claim.meta.changes) return false;
 
