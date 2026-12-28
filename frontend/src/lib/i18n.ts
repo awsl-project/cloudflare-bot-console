@@ -387,8 +387,8 @@ const english: Record<string, string> = {
   "将替换全局命令并清空已配置服务器的旧菜单。/ping 和已启用的自定义命令可在服务器和 Bot 私聊使用，/ask 仅限服务器。":
     "Replace global commands and clear old menus on configured servers. /ping and enabled custom commands work on servers and in bot DMs. /ask is server-only.",
   "同步 Telegram 菜单？": "Sync the Telegram menu?",
-  "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。":
-    "Replace the default menu with /start and enabled commands. Clear general, Chinese and English overrides for private chats, groups, admins and configured groups. Other languages and member-specific menus remain.",
+  "将更新默认和私聊菜单，私聊使用内置 /verify。清理这两个菜单的中英文覆盖，以及群聊、管理员和已配置群的通用及中英文覆盖。保留其他语言和成员专属菜单。":
+    "Update default and private menus, using the built-in /verify in private chats. Clear Chinese and English overrides for both menus and general, Chinese and English overrides for groups, admins and configured groups. Other languages and member-specific menus remain.",
   "菜单未完全同步，请检查机器人权限并重试。": "Menu sync incomplete. Check bot permissions and retry.",
   自定义: "Custom",
   确认同步: "Sync now",

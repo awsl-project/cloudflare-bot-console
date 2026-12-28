@@ -7,7 +7,7 @@ import { botId, telegramGroups } from "../profiles";
 import { catalog } from "./catalog";
 import { invoke } from "./webhook";
 
-function registry({ commands }: Catalog, zh = true, privateChat = false) {
+function registry({ commands }: Catalog, { zh = true, privateChat = false } = {}) {
     const enabled = new Map(commands.filter((c) => c.enabled).map((c) => [c.command, c]));
     if (privateChat) enabled.delete("verify");
     const entries = [
@@ -19,8 +19,11 @@ function registry({ commands }: Catalog, zh = true, privateChat = false) {
 }
 
 export async function syncMenu(env: Bindings, token: string, current?: Catalog) {
-    const { entries } = registry(current ?? (await catalog(env, botId(token))));
-    return new Telegram(token).setMyCommands(entries).catch(() => false);
+    const commands = current ?? (await catalog(env, botId(token)));
+    const client = new Telegram(token);
+    if (!await client.setMyCommands(registry(commands).entries).catch(() => false)) return false;
+    const privateMenu = registry(commands, { privateChat: true }).entries;
+    return client.setMyCommands(privateMenu.slice(-100), { scope: { type: "all_private_chats" } }).catch(() => false);
 }
 
 export async function resetMenu(env: Bindings, token: string) {
@@ -38,7 +41,7 @@ export async function resetMenu(env: Bindings, token: string) {
     ] as const;
     for (const scope of scopes) {
         for (const language_code of ["", "zh", "en"]) {
-            if (scope.type === "default" && !language_code) continue;
+            if (!language_code && (scope.type === "default" || scope.type === "all_private_chats")) continue;
             if (!await client.deleteMyCommands({ scope, language_code }).catch(() => false)) return false;
         }
     }
@@ -70,7 +73,7 @@ export function registerCommands(bot: Telegraf, env: Bindings) {
                 ])),
             );
         }
-        const { entries, enabled } = registry(await catalog(env, String(ctx.botInfo.id)), zh, privateChat);
+        const { entries, enabled } = registry(await catalog(env, String(ctx.botInfo.id)), { zh, privateChat });
         if (ctx.command === "start")
             return ctx.reply(
                 (zh ? "欢迎使用本机器人\n\n" : "Welcome! Available commands\n\n") + entries.map((c) => `/${c.command}: ${c.description}`).join("\n"),
