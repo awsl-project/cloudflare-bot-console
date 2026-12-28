@@ -90,7 +90,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
           {item.state === "verified"
             ? tr("已完成验证，可以发言。")
             : item.state === "pending"
-              ? tr("等待新成员本人点击群内的验证按钮。")
+              ? tr("入群满 {0} 天标记为超时。成员可点击群内验证按钮，或私聊机器人发送 /verify。", item.verificationDays!)
               : states()[item.state]}
         </p>
       )}
@@ -100,9 +100,10 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
           action={tr("移出群组")}
           danger
           description={tr(
-            "{0} 在 {1} 等待验证已超过 5 分钟。移除后 5 分钟可重新加入，群内历史消息可能被清除。",
+            "{0} 在 {1} 等待验证已满 {2} 天。移除后 5 分钟可重新加入，群内历史消息可能被清除。",
             memberLabel(item.actor, item.sender),
             item.nickname || item.title,
+            item.verificationDays!,
           )}
           onConfirm={() =>
             run(async () => {

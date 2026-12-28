@@ -102,8 +102,8 @@ const english: Record<string, string> = {
     "Messages with at least 90% confidence or multiple pending reports from the same sender in this group appear first.",
   "移除超时成员？": "Remove this unverified member?",
   移出群组: "Remove from group",
-  "{0} 在 {1} 等待验证已超过 5 分钟。移除后 5 分钟可重新加入，群内历史消息可能被清除。":
-    "{0} has waited at least 5 minutes for verification in {1}. They can rejoin 5 minutes after removal. Their message history may be cleared.",
+  "{0} 在 {1} 等待验证已满 {2} 天。移除后 5 分钟可重新加入，群内历史消息可能被清除。":
+    "{0} has reached the {2}-day verification timeout in {1}. They can rejoin 5 minutes after removal. Their message history may be cleared.",
   已移出群组: "Removed from group",
   移除超时成员: "Remove overdue member",
   "重新分类消息？": "Reclassify this message?",
@@ -264,7 +264,12 @@ const english: Record<string, string> = {
   判断依据: "Reason",
   消息上下文: "Context",
   "已完成验证，可以发言。": "Verified. This member can now post.",
-  "等待新成员本人点击群内的验证按钮。": "Waiting for the new member to tap Verify in the group.",
+  "入群满 {0} 天标记为超时。成员可点击群内验证按钮，或私聊机器人发送 /verify。":
+    "The {0}-day timeout starts when the member joins. Members can tap the group button or message the bot with /verify.",
+  入群验证超时: "Verification timeout",
+  "入群验证超时天数须为 1 到 {0} 之间的整数": "Verification timeout must be a whole number from 1 to {0} days",
+  "从入群时算起，超时后可手动移除成员。成员仍可私聊机器人发送 /verify 完成验证。":
+    "Counted from the time of joining. Admins can remove overdue members manually. Members can still message the bot with /verify.",
   误报: "False positive",
   忽略: "Ignore",
   频道: "Channel",
@@ -382,8 +387,8 @@ const english: Record<string, string> = {
   "将替换全局命令并清空已配置服务器的旧菜单。/ping 和已启用的自定义命令可在服务器和 Bot 私聊使用，/ask 仅限服务器。":
     "Replace global commands and clear old menus on configured servers. /ping and enabled custom commands work on servers and in bot DMs. /ask is server-only.",
   "同步 Telegram 菜单？": "Sync the Telegram menu?",
-  "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。":
-    "Replace the default menu with /start and enabled commands. Clear general, Chinese and English overrides for private chats, groups, admins and configured groups. Other languages and member-specific menus remain.",
+  "将更新默认和私聊菜单，私聊使用内置 /verify。清理这两个菜单的中英文覆盖，以及群聊、管理员和已配置群的通用及中英文覆盖。保留其他语言和成员专属菜单。":
+    "Update default and private menus, using the built-in /verify in private chats. Clear Chinese and English overrides for both menus and general, Chinese and English overrides for groups, admins and configured groups. Other languages and member-specific menus remain.",
   "菜单未完全同步，请检查机器人权限并重试。": "Menu sync incomplete. Check bot permissions and retry.",
   自定义: "Custom",
   确认同步: "Sync now",
@@ -401,8 +406,8 @@ const english: Record<string, string> = {
   原文: "Raw text",
   已停用: "Disabled",
   "保存后同步一次即可更新所有已配置服务器和 Bot 私聊。/ask 仅限服务器频道。": "After saving, sync once for all configured servers and bot DMs. /ask is only available in server channels.",
-  "系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。":
-    "/start and /ping are reserved. Saving syncs only this bot’s menu.",
+  "系统保留 /start 和 /ping。私聊中的 /verify 用于入群验证，同名自定义命令仅在群内生效。":
+    "/start and /ping are reserved. In private chats, /verify handles group verification. A custom /verify only works in groups.",
   "已保存，请重新检查连接": "Saved. Check the connection again.",
   设置已保存: "Settings saved",
   保存: "Save",

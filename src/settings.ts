@@ -1,8 +1,11 @@
-import { libraryLimits, settingLimits, textLimits, type Settings, type Library } from "../shared/admin";
+import { libraryLimits, settingLimits, textLimits, verificationDayPresets, type Settings, type Library } from "../shared/admin";
 import { endpoint } from "./commands/webhook";
+
+export const previousVerificationPrompt = "👋 Welcome, {user}! Tap Verify to start chatting.\n\n欢迎加入本群！请点击下方按钮验证后发言。";
 
 export const defaults: Settings = {
     days: 30,
+    verificationDays: verificationDayPresets[0],
     count: 100000,
     cooldown: 60,
     adThreshold: 80,
@@ -13,7 +16,7 @@ export const defaults: Settings = {
     classification:
         "Requests for a project introduction, setup help, feature explanations or troubleshooting are questions. Chatter, resolved problems and unrelated questions are other.",
     welcome: "👋 Welcome, {user}!\n\n欢迎加入本群！",
-    verify: "👋 Welcome, {user}! Tap Verify to start chatting.\n\n欢迎加入本群！请点击下方按钮验证后发言。",
+    verify: "👋 Welcome, {user}! Tap the button below to start chatting.\nYou can also send /verify to this bot in a private chat and select this group.\n\n欢迎加入本群！请点击下方按钮验证后发言。\n也可以私聊本机器人，发送 /verify 并选择本群完成验证。",
     button: "✅ Verify / 点击验证",
     verified: "✅ Welcome, {user}! Verification successful.\n\n验证成功，欢迎加入本群！",
     onlyMember: "Only the new member can verify.\n仅限该新成员本人验证。",
@@ -81,7 +84,8 @@ export function updateSettings(current: Settings, patch: unknown, groups: string
         }
         if (Object.hasOwn(settingLimits, key)) {
             const k = key as keyof typeof settingLimits;
-            if (!Number.isSafeInteger(value) || value < 0 || value > settingLimits[k]) throw new Error(key);
+            const min = k === "verificationDays" ? 1 : 0;
+            if (!Number.isSafeInteger(value) || value < min || value > settingLimits[k]) throw new Error(key);
             next[k] = value;
             continue;
         }

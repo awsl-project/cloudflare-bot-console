@@ -51,7 +51,7 @@ export function Commands({ id }: { id: string }) {
                     "将替换全局命令并清空已配置服务器的旧菜单。/ping 和已启用的自定义命令可在服务器和 Bot 私聊使用，/ask 仅限服务器。",
                   )
                 : tr(
-                    "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。",
+                    "将更新默认和私聊菜单，私聊使用内置 /verify。清理这两个菜单的中英文覆盖，以及群聊、管理员和已配置群的通用及中英文覆盖。保留其他语言和成员专属菜单。",
                   )
             }
             action={tr("确认同步")}
@@ -129,7 +129,7 @@ export function Commands({ id }: { id: string }) {
       <p className="footnote">
         {discord
           ? tr("保存后同步一次即可更新所有已配置服务器和 Bot 私聊。/ask 仅限服务器频道。")
-          : tr("系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。")}
+          : tr("系统保留 /start 和 /ping。私聊中的 /verify 用于入群验证，同名自定义命令仅在群内生效。")}
       </p>
       {index !== null && (
         <CommandEditor

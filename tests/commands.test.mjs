@@ -67,17 +67,18 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     assert.deepEqual((await (await request("commands?bot=2")).json()).commands, []);
     const expected = [
         ["start", "news"],
+        ["start", "news", "verify"],
     ];
     assert.deepEqual(menus(), expected);
     calls.length = 0;
     assert.equal((await request("init?bot=1", "POST")).status, 200);
     assert.deepEqual(
         calls.map((c) => c.method),
-        ["setWebhook", "setMyCommands", "getWebhookInfo", "getMyCommands"],
+        ["setWebhook", "setMyCommands", "setMyCommands", "getWebhookInfo", "getMyCommands"],
     );
     assert.deepEqual(
         calls.map((c) => c.token),
-        Array(4).fill("1:test"),
+        Array(5).fill("1:test"),
     );
     assert.deepEqual(menus(), expected);
 
@@ -120,7 +121,7 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     assert.equal((await request("commands?bot=1", "PUT", { version: saved.version, commands: [] })).status, 200);
     calls.length = 0;
     assert.equal((await request("init?bot=1", "POST")).status, 200);
-    assert.deepEqual(menus(), [["start"]]);
+    assert.deepEqual(menus(), [["start"], ["start", "verify"]]);
     await send("/news");
     assert.equal(hook.mock.callCount(), 3);
 });
@@ -217,7 +218,7 @@ test("callback paths stay with the bot when reordered and require the matching i
     assert.deepEqual(delivered, tokens);
 });
 
-test("confirmed Telegram reset keeps the enabled default menu and clears only this bot's known overrides", async (t) => {
+test("confirmed Telegram reset keeps the default and private menus and clears only this bot's known overrides", async (t) => {
     const env = fixture({ DB: database(t), TELEGRAM_BOT_TOKENS: "1:test,2:test" });
     env.config.groups = ["1", "2"].map(id => ({ platform: "telegram", id: "-" + id, bots: [id], flags: [] }));
     await admin.request("/setup", { method: "POST" }, env);
@@ -232,26 +233,93 @@ test("confirmed Telegram reset keeps the enabled default menu and clears only th
     const old = await (await admin.request("/commands?bot=1", {}, env)).json();
     const cmd = { command: "weather", enabled: true, description: "Weather", url: "https://example.org/", reply: "text", method: "GET" };
     await admin.request("/commands?bot=1", { method: "PUT", body: JSON.stringify({
-        version: old.version, commands: [cmd, { ...cmd, command: "old", enabled: false }],
+        version: old.version,
+        commands: [cmd, { ...cmd, command: "verify", description: "Group command" }, { ...cmd, command: "old", enabled: false }],
     }) }, env);
-    assert.deepEqual(calls.map(c => c.method), ["setMyCommands"]);
+    assert.deepEqual(calls.map(c => c.method), ["setMyCommands", "setMyCommands"]);
     const sync = async () => {
         calls.length = 0;
         return (await admin.request("/commands/sync?bot=1&reset=1", { method: "POST" }, env)).json();
     };
     assert.equal((await sync()).synced, true);
     assert.equal(calls[0].method, "setMyCommands");
-    assert.deepEqual(calls[0].commands.map(c => c.command), ["start", "weather"]);
-    const cleared = calls.slice(1);
+    assert.equal(calls[0].scope, undefined);
+    assert.equal(calls[1].method, "setMyCommands");
+    assert.deepEqual(calls[1].scope, { type: "all_private_chats" });
+    for (const menu of calls.slice(0, 2))
+        assert.deepEqual(menu.commands.map(c => c.command), ["start", "weather", "verify"]);
+    assert.equal(calls[0].commands.at(-1).description, "Group command");
+    assert.equal(calls[1].commands.at(-1).description, "完成入群验证");
+    const cleared = calls.slice(2);
     assert.ok(cleared.every(c => c.method === "deleteMyCommands"));
     assert.ok(cleared.every(c => !c.scope.chat_id || c.scope.chat_id === -1));
     for (const type of ["default", "all_group_chats", "all_private_chats", "all_chat_administrators", "chat", "chat_administrators"]) {
         assert.deepEqual(cleared.filter(c => c.scope.type === type).map(c => c.language_code),
-            type === "default" ? ["zh", "en"] : ["", "zh", "en"]);
+            type === "default" || type === "all_private_chats" ? ["zh", "en"] : ["", "zh", "en"]);
     }
     failing = "setMyCommands";
     assert.equal((await sync()).synced, false);
     assert.equal(calls.length, 1);
     failing = "deleteMyCommands";
     assert.equal((await sync()).synced, false);
+});
+
+test("private /verify only restores the selected current challenge for this bot and member", async (t) => {
+    const DB = database(t);
+    const env = fixture({ DB, TELEGRAM_BOT_TOKENS: "1:test,2:test", VERIFY_CHAT_IDS: "-2,-3" });
+    await admin.request("/setup", { method: "POST" }, env);
+    const bot = newTelegramBot(env, "1:test");
+    bot.botInfo = { id: 1, username: "demo_bot", is_bot: true, first_name: "Demo" };
+    const from = { id: 5, first_name: "Test", is_bot: false };
+    const chat = { id: from.id, type: "private" };
+    const restored = [];
+    const replies = [];
+    const edits = [];
+    t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
+        if (method === "sendMessage") replies.push(args);
+        if (method === "getChatMember")
+            return { status: "restricted", is_member: true, until_date: 0, can_send_messages: false };
+        if (method === "restrictChatMember") restored.push([args.chat_id, args.user_id]);
+        if (method === "answerCallbackQuery" && args.text.includes("验证成功")) throw new Error("Query expired");
+        if (method === "editMessageText") edits.push(args);
+        if (method === "editMessageText" && args.chat_id < 0) throw new Error("Original message deleted");
+        return true;
+    });
+    DB.prepare("INSERT INTO settings VALUES(4,?)").bind('{"telegram:-2":"Group A","telegram:-3":"Group B"}').run();
+    for (const [botId, group, member] of [[1,-2,5], [1,-3,5], [1,-2,6], [2,-2,5], [1,-4,5]])
+        DB.prepare("INSERT INTO verifications VALUES(?,?,?,unixepoch()-864000,1,?,'pending',7,1)")
+            .bind(botId, group, member, crypto.randomUUID()).run();
+    const request = () => bot.handleUpdate({
+        update_id: 1,
+        message: { chat, from, message_id: 1, text: "/verify", entities: [{ type: "bot_command", offset: 0, length: 7 }] },
+    });
+    await request();
+    const message = { ...replies[0], chat, from: bot.botInfo, message_id: 2 };
+    const buttons = message.reply_markup.inline_keyboard.flat();
+    assert.deepEqual(buttons.map(b => b.text).sort(), ["Group A", "Group B"]);
+    const press = (button, user = from) => bot.handleUpdate({
+        update_id: 2, callback_query: { id: "query", from: user, message, data: button.callback_data },
+    });
+    const first = buttons.find(b => b.text === "Group A");
+    const second = buttons.find(b => b.text === "Group B");
+    await press(second, { ...from, id: 6 });
+    DB.prepare("UPDATE verifications SET status='verifying', updated_at=unixepoch() WHERE chat_id=-3").run();
+    await request();
+    assert.equal(replies.at(-1).reply_markup.inline_keyboard.length, 1);
+    await press(second);
+    assert.deepEqual(restored, []);
+    DB.prepare("UPDATE verifications SET updated_at=unixepoch()-91 WHERE chat_id=-3").run();
+    await request();
+    assert.equal(replies.at(-1).reply_markup.inline_keyboard.length, 2);
+    await press(second);
+    await press(second);
+    assert.deepEqual(restored, [[-3, 5]]);
+    assert.deepEqual(edits.map(edit => edit.chat_id), [5, -3]);
+    assert.deepEqual(edits[0].reply_markup.inline_keyboard, []);
+    assert.match(edits[0].text, /\/verify/);
+    DB.prepare("UPDATE verifications SET challenge=? WHERE status='pending'").bind(crypto.randomUUID()).run();
+    await press(first);
+    assert.equal(restored.length, 1);
+    await request();
+    assert.equal(replies.at(-1).reply_markup.inline_keyboard.length, 1);
 });

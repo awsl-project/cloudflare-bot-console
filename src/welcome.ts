@@ -4,10 +4,16 @@ import { rememberMembers, telegramActor } from "./messages/actor";
 import { resolveScope, scopedSettings } from "./profiles";
 import { Markup, type Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
-import { join, mention } from "telegraf/format";
-import type { ChatMember } from "telegraf/types";
+import { FmtString, join, mention } from "telegraf/format";
+import type { ChatMember, User } from "telegraf/types";
 import type { Bindings } from "./type";
-import { isMuted, Verification } from "./verification";
+import { isMuted, privateVerificationSql, Verification } from "./verification";
+
+function mentionMember(user: User) {
+    if (!user.username) return mention(user.first_name, user);
+    const text = "@" + user.username;
+    return new FmtString(text, [{ type: "mention", offset: 0, length: text.length }]);
+}
 
 function absent(member: ChatMember) {
     return member.status === "left" || member.status === "kicked" ||
@@ -30,7 +36,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         if (!access?.greet || (chat.type === "supergroup" && access.verify)) return;
         const members = ctx.message.new_chat_members.filter(user => !user.is_bot);
         if (!members.length) return;
-        const users = join(members.map(user => mention(user.first_name, user)), ", ");
+        const users = join(members.map(mentionMember), ", ");
         return ctx.reply(join((await scopedSettings(env, access.owner, access.chat)).welcome.split("{user}"), users));
     });
 
@@ -98,7 +104,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             }
             muted = true;
             const sent = await ctx.reply(
-                join(copy.verify.split("{user}"), mention(user.first_name, user)),
+                join(copy.verify.split("{user}"), mentionMember(user)),
                 Markup.inlineKeyboard([Markup.button.callback(copy.button, `verify:${user.id}:${challenge}`)])
             );
             if (await session.transition(challenge, "joining", "pending", sent.message_id))
@@ -111,32 +117,50 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         }
     });
 
-    bot.action(/^verify:(\d+):([a-f0-9-]{36})$/, async ctx => {
-        const [data, userId, challenge] = ctx.match;
+    bot.action(/^verify:(-?\d+):([a-f0-9-]{36})$/, async ctx => {
+        const [data, target, challenge] = ctx.match;
         const user = ctx.from;
-        const access = await resolveScope(env, ctx.botInfo.id + ":" + ctx.chat?.id);
-        if (!access) return ctx.answerCbQuery(chinese(user.language_code) ? "验证已失效" : "Verification has expired.");
-        const copy = await scopedSettings(env, access.owner, access.chat);
-        if (String(user.id) !== userId) {
-            return ctx.answerCbQuery(copy.onlyMember);
-        }
         const msg = ctx.callbackQuery.message;
-        const invalid = copy.unavailable;
-        if (!msg || !("text" in msg) || msg.from?.id !== ctx.botInfo.id || msg.chat.type !== "supergroup") {
-            return ctx.answerCbQuery(invalid);
-        }
-        const button = msg.reply_markup?.inline_keyboard[0]?.[0];
-        if (!button || !("callback_data" in button) || button.callback_data !== data) return ctx.answerCbQuery(invalid);
+        const expired = chinese(user.language_code) ? "验证已失效" : "Verification has expired.";
+        if (!msg || !("text" in msg) || msg.from?.id !== ctx.botInfo.id) return ctx.answerCbQuery(expired);
+        const keyboard = msg.reply_markup?.inline_keyboard ?? [];
+        if (!keyboard.some(([button]) => button && "callback_data" in button && button.callback_data === data))
+            return ctx.answerCbQuery(expired);
 
-        const session = new Verification(env.DB, ctx.telegram, msg.chat.id, user.id);
-        if (!await session.restore(challenge, msg.message_id)) return ctx.answerCbQuery(invalid);
-        const scope = ctx.botInfo.id + ":" + msg.chat.id;
-        await audit(env.DB, { scope, sender: String(user.id), mid: msg.message_id, rev: ctx.update.update_id },
+        let chat = msg.chat.id;
+        let mid = msg.message_id;
+        if (msg.chat.type === "private") {
+            if (chat !== user.id || !target.startsWith("-")) return ctx.answerCbQuery(expired);
+            chat = Number(target);
+            const pending = await env.DB.prepare(`
+                SELECT message_id FROM verifications WHERE bot_id=? AND chat_id=? AND user_id=? AND challenge=?
+                AND ${privateVerificationSql}
+            `).bind(ctx.botInfo.id, chat, user.id, challenge).first<number>("message_id");
+            if (!pending) return ctx.answerCbQuery(expired);
+            mid = pending;
+        } else if (msg.chat.type !== "supergroup") return ctx.answerCbQuery(expired);
+
+        const scope = ctx.botInfo.id + ":" + chat;
+        const access = await resolveScope(env, scope);
+        if (!access?.verify) return ctx.answerCbQuery(expired);
+        const copy = await scopedSettings(env, access.owner, access.chat);
+        if (msg.chat.type === "supergroup" && String(user.id) !== target) return ctx.answerCbQuery(copy.onlyMember);
+        const session = new Verification(env.DB, ctx.telegram, chat, user.id);
+        if (!await session.restore(challenge, mid)) return ctx.answerCbQuery(copy.unavailable);
+        await audit(env.DB, { scope, sender: String(user.id), mid, rev: ctx.update.update_id },
             "verification", { result: "verified" });
-        await ctx.editMessageText(
-            join(copy.verified.split("{user}"), mention(user.first_name, user)),
+        await ctx.answerCbQuery(copy.success).catch(() => console.warn("Could not answer verification callback"));
+        if (msg.chat.type === "private") {
+            const next = chinese(user.language_code)
+                ? "再次发送 /verify 可验证其他群组。"
+                : "Send /verify again to verify other groups.";
+            await ctx.editMessageText(keyboard.length > 1 ? copy.success + "\n" + next : copy.success, {
+                reply_markup: { inline_keyboard: [] },
+            }).catch(() => console.warn("Could not update private verification message"));
+        }
+        await ctx.telegram.editMessageText(chat, mid, undefined,
+            join(copy.verified.split("{user}"), mentionMember(user)),
             { reply_markup: { inline_keyboard: [] } }
         ).catch(() => console.warn("Could not update verification message"));
-        return ctx.answerCbQuery(copy.success);
     });
 }

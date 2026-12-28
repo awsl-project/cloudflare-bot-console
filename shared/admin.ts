@@ -2,8 +2,10 @@ import type { Group } from "./groups";
 export type { Group } from "./groups";
 
 export const refreshDays = 3;
+export const verificationDayPresets = [7, 30];
 export const settingLimits = {
   days: 3650,
+  verificationDays: 3650,
   count: 1000000,
   cooldown: 86400,
   adThreshold: 100,
@@ -75,6 +77,7 @@ export type Item = {
   rev?: number;
   repeats?: number;
   overdue?: number;
+  verificationDays?: number;
   confidence?: number | null;
   rescored_kind?: "ad" | "scam" | "question" | "other" | null;
   context?: Item[];
@@ -113,6 +116,7 @@ export const ruleKeys = [
   "instructions",
   "classification",
   "welcome",
+  "verificationDays",
   "verify",
   "button",
   "verified",
