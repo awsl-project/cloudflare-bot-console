@@ -4,10 +4,16 @@ import { rememberMembers, telegramActor } from "./messages/actor";
 import { resolveScope, scopedSettings } from "./profiles";
 import { Markup, type Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
-import { join, mention } from "telegraf/format";
-import type { ChatMember } from "telegraf/types";
+import { FmtString, join, mention } from "telegraf/format";
+import type { ChatMember, User } from "telegraf/types";
 import type { Bindings } from "./type";
 import { isMuted, privateVerificationSql, Verification } from "./verification";
+
+function mentionMember(user: User) {
+    if (!user.username) return mention(user.first_name, user);
+    const text = "@" + user.username;
+    return new FmtString(text, [{ type: "mention", offset: 0, length: text.length }]);
+}
 
 function absent(member: ChatMember) {
     return member.status === "left" || member.status === "kicked" ||
@@ -30,7 +36,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         if (!access?.greet || (chat.type === "supergroup" && access.verify)) return;
         const members = ctx.message.new_chat_members.filter(user => !user.is_bot);
         if (!members.length) return;
-        const users = join(members.map(user => mention(user.first_name, user)), ", ");
+        const users = join(members.map(mentionMember), ", ");
         return ctx.reply(join((await scopedSettings(env, access.owner, access.chat)).welcome.split("{user}"), users));
     });
 
@@ -98,7 +104,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             }
             muted = true;
             const sent = await ctx.reply(
-                join(copy.verify.split("{user}"), mention(user.first_name, user)),
+                join(copy.verify.split("{user}"), mentionMember(user)),
                 Markup.inlineKeyboard([Markup.button.callback(copy.button, `verify:${user.id}:${challenge}`)])
             );
             if (await session.transition(challenge, "joining", "pending", sent.message_id))
@@ -153,7 +159,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             }).catch(() => console.warn("Could not update private verification message"));
         }
         await ctx.telegram.editMessageText(chat, mid, undefined,
-            join(copy.verified.split("{user}"), mention(user.first_name, user)),
+            join(copy.verified.split("{user}"), mentionMember(user)),
             { reply_markup: { inline_keyboard: [] } }
         ).catch(() => console.warn("Could not update verification message"));
     });

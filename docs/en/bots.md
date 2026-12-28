@@ -19,7 +19,7 @@ Group nicknames are shared across the console. Clearing a nickname restores the 
 
 Grant the bot permission to restrict members. When both welcome and verification are enabled, verification takes priority in supergroups. The bot mutes the newcomer and posts a button bound to that member and challenge. The first message can arrive before the join update. If sending fails, the bot attempts to restore permissions.
 
-D1 keeps the latest challenge per bot, group and member. Leaving or a manual restriction change invalidates the old challenge. There is no automatic unmute timer. When disabling verification, check outstanding mutes and run **Initialize bot** if needed. Resolve failed permission changes manually. Keep exactly one `{user}` in each of the three welcome and verification messages.
+D1 keeps the latest challenge per bot, group and member. Leaving or a manual restriction change invalidates the old challenge. There is no automatic unmute timer. When disabling verification, check outstanding mutes and run **Initialize bot** if needed. Resolve failed permission changes manually. Keep exactly one `{user}` in each of the three welcome and verification messages. The bot mentions members by `@username` when available and by display name otherwise.
 
 If the original prompt is missing, send `/verify` in a private chat with the bot that issued it. Tap a group to complete verification. Send `/verify` again to see the remaining groups. The bot lists up to 20 of your most recently joined groups awaiting verification, showing IDs when titles are unavailable. This leaves the timer and any original group button intact.
 
