@@ -1,4 +1,3 @@
-import { migratePrivateMenus } from "./migrations/private-menu";
 import { interactions } from "./discord/interactions";
 import { syncWiki } from "./agent/wiki";
 import { Hono } from "hono";
@@ -41,7 +40,6 @@ export default {
         const env = await runtime(bindings, ctx);
         if (!(await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
         await migrateBots(env);
-        await migratePrivateMenus(env).catch(() => console.warn("Private menu migration failed"));
         await identifyBots(env).catch(() => console.warn("Bot identity sync failed"));
         const config = await settings(env.DB);
         await cleanup(env, config).catch(() => console.warn("Cleanup failed"));
