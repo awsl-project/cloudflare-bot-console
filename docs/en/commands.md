@@ -53,7 +53,7 @@ Any member who can run a command can trigger the request. Use a trusted public s
 
 ## Saving and syncing
 
-Telegram saves the catalog in D1 and updates the menu immediately. `/start` lists enabled commands. Removing all custom commands leaves only `/start` on the menu. `/ping` still works. For Discord, [sync once per bot](bots.md) after saving. The bot DM menu works even without a configured server channel.
+Telegram saves the catalog in D1 and updates the menu immediately. `/start` lists enabled commands. In private chats, `/verify` handles [group verification](bots.md). A custom command with that name only runs in groups. Removing all custom commands leaves only `/start` on the menu. `/ping` still works. For Discord, [sync once per bot](bots.md) after saving. The bot DM menu works even without a configured server channel.
 
 Confirming a sync adds `&reset=1`. Discord publishes `/ping` and enabled custom commands for [servers and bot DMs](https://docs.discord.com/developers/interactions/application-commands#interaction-contexts) (`contexts: [0, 1]`). `/ask` is server-only (`[0]`). Built-in answers require an AI-enabled channel. The Worker reads back global names, types and contexts, then clears and verifies the separate menus on configured servers. Other servers keep their own local menus. API requests without `reset=1` replace only the global menu.
 

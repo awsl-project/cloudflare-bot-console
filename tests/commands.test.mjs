@@ -255,3 +255,49 @@ test("confirmed Telegram reset keeps the enabled default menu and clears only th
     failing = "deleteMyCommands";
     assert.equal((await sync()).synced, false);
 });
+
+test("private /verify only restores the selected current challenge for this bot and member", async (t) => {
+    const DB = database(t);
+    const env = fixture({ DB, TELEGRAM_BOT_TOKENS: "1:test,2:test", VERIFY_CHAT_IDS: "-2,-3" });
+    await admin.request("/setup", { method: "POST" }, env);
+    const bot = newTelegramBot(env, "1:test");
+    bot.botInfo = { id: 1, username: "demo_bot", is_bot: true, first_name: "Demo" };
+    const from = { id: 5, first_name: "Test", is_bot: false };
+    const chat = { id: from.id, type: "private" };
+    const restored = [];
+    const replies = [];
+    t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
+        if (method === "sendMessage") replies.push(args);
+        if (method === "getChatMember")
+            return { status: "restricted", is_member: true, until_date: 0, can_send_messages: false };
+        if (method === "restrictChatMember") restored.push([args.chat_id, args.user_id]);
+        if (method === "editMessageText" && args.chat_id < 0) throw new Error("Original message deleted");
+        return true;
+    });
+    DB.prepare("INSERT INTO settings VALUES(4,?)").bind('{"telegram:-2":"Group A","telegram:-3":"Group B"}').run();
+    for (const [botId, group, member] of [[1,-2,5], [1,-3,5], [1,-2,6], [2,-2,5], [1,-4,5]])
+        DB.prepare("INSERT INTO verifications VALUES(?,?,?,unixepoch()-864000,1,?,'pending',7,1)")
+            .bind(botId, group, member, crypto.randomUUID()).run();
+    const request = () => bot.handleUpdate({
+        update_id: 1,
+        message: { chat, from, message_id: 1, text: "/verify", entities: [{ type: "bot_command", offset: 0, length: 7 }] },
+    });
+    await request();
+    const message = { ...replies[0], chat, from: bot.botInfo, message_id: 2 };
+    const buttons = message.reply_markup.inline_keyboard.flat();
+    assert.deepEqual(buttons.map(b => b.text).sort(), ["Group A", "Group B"]);
+    const press = (button, user = from) => bot.handleUpdate({
+        update_id: 2, callback_query: { id: "query", from: user, message, data: button.callback_data },
+    });
+    const [first, second] = buttons;
+    await press(second, { ...from, id: 6 });
+    assert.deepEqual(restored, []);
+    await press(second);
+    await press(second);
+    assert.deepEqual(restored, [[second.text === "Group A" ? -2 : -3, 5]]);
+    DB.prepare("UPDATE verifications SET challenge=? WHERE status='pending'").bind(crypto.randomUUID()).run();
+    await press(first);
+    assert.equal(restored.length, 1);
+    await request();
+    assert.equal(replies.at(-1).reply_markup.inline_keyboard.length, 1);
+});

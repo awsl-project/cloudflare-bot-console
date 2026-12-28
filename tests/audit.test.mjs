@@ -124,7 +124,7 @@ test("manual classification rejects stale revisions and queues a flagged message
 
 test("timeout requires a matching overdue challenge and a still muted member, and only removes temporarily", async (t) => {
     const { DB, get, post } = await consoleFixture(t);
-    DB.prepare("INSERT INTO verifications VALUES(1,-2,3,1,1,'private','pending',7,unixepoch())").run();
+    DB.prepare("INSERT INTO verifications VALUES(1,-2,3,unixepoch()-7*86400,1,'private','pending',7,unixepoch())").run();
     let muted = false,
         bans = 0;
     t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
@@ -142,14 +142,19 @@ test("timeout requires a matching overdue challenge and a still muted member, an
         return true;
     });
     const remove = (mid = 7) => post("verification/timeout", { scope: "1:-2", user: 3, mid });
-    DB.prepare("UPDATE verifications SET updated_at=unixepoch()-301").run();
+    const overdue = () => get("list/verification?state=overdue");
+    assert.equal((await overdue())[0].verificationDays, 7);
     assert.equal((await remove()).status, 409);
     muted = true;
     assert.equal((await remove(6)).status, 409);
-    DB.prepare("UPDATE verifications SET updated_at=unixepoch()").run();
+    DB.prepare("UPDATE verifications SET event_date=unixepoch()-301").run();
     assert.equal((await remove()).status, 409);
-    DB.prepare("UPDATE verifications SET updated_at=unixepoch()-301").run();
-    assert.equal((await get("list/verification?state=overdue")).length, 1);
+    DB.prepare("UPDATE verifications SET event_date=unixepoch()-7*86400").run();
+    DB.prepare(`UPDATE bot_profiles SET profile=json_set(profile,'$.groups."-2".verificationDays',30)`).run();
+    assert.deepEqual(await overdue(), []);
+    assert.equal((await remove()).status, 409);
+    DB.prepare("UPDATE verifications SET event_date=unixepoch()-30*86400").run();
+    assert.equal((await overdue())[0].verificationDays, 30);
     assert.equal((await remove()).status, 200);
     assert.equal((await remove()).status, 409);
     assert.equal(bans, 1);

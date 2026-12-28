@@ -7,7 +7,7 @@ import { RefreshCw, ShieldCheck, Radio, Cpu } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Summary, type BotStatus } from "@/lib/api";
 import { Tabs } from "radix-ui";
-import { features, settingLimits, textLimits, type BotProfile, type Overrides } from "../../../shared/admin";
+import { features, settingLimits, textLimits, verificationDayPresets, type BotProfile, type Overrides } from "../../../shared/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -255,6 +255,11 @@ export function Settings({
         return;
       }
     }
+    const daysToVerify = prefs.verificationDays;
+    if (!Number.isSafeInteger(daysToVerify) || daysToVerify < 1 || daysToVerify > settingLimits.verificationDays) {
+      toast.error(tr("入群验证超时天数须为 1 到 {0} 之间的整数", settingLimits.verificationDays));
+      return;
+    }
     for (const key of ["welcome", "verify", "verified"] as const) {
       if (prefs[key].split("{user}").length !== 2) {
         toast.error(tr("请在每条欢迎消息中保留一个 {user}"));
@@ -357,6 +362,36 @@ export function Settings({
             </Tabs.Content>
             <Tabs.Content value={sections[2]} className="setting-group space-y-5 divide-y-0 py-5">
               <h2>{tr("欢迎与验证")}</h2>
+              <div className="setting-row">
+                <div>
+                  <h3>{tr("入群验证超时")}{inheritance("verificationDays")}</h3>
+                  <p>{tr("从入群时算起，超时后可手动移除成员。成员仍可私聊机器人发送 /verify 完成验证。")}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  {verificationDayPresets.map((days) => (
+                    <Button
+                      key={days}
+                      size="sm"
+                      variant={days === values.verificationDays ? "default" : "outline"}
+                      onClick={() => update("verificationDays", days)}
+                    >
+                      {days} {tr("天")}
+                    </Button>
+                  ))}
+                  <Input
+                    className="w-24 text-right font-medium text-primary tabular-nums"
+                    aria-label={tr("入群验证超时")}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={settingLimits.verificationDays}
+                    value={Number.isNaN(values.verificationDays) ? "" : values.verificationDays}
+                    onChange={(e) => update("verificationDays", e.target.valueAsNumber)}
+                    required
+                  />
+                  {tr("天")}
+                </div>
+              </div>
               <p className="text-sm leading-6 text-muted-foreground">
                 {tr("前三条消息各保留一个")} <code className="text-primary">{"{user}"}</code>
                 {tr("，发送时会自动提及新成员。")}

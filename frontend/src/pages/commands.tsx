@@ -129,7 +129,7 @@ export function Commands({ id }: { id: string }) {
       <p className="footnote">
         {discord
           ? tr("保存后同步一次即可更新所有已配置服务器和 Bot 私聊。/ask 仅限服务器频道。")
-          : tr("系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。")}
+          : tr("系统保留 /start 和 /ping。私聊中的 /verify 用于入群验证，同名自定义命令仅在群内生效。")}
       </p>
       {index !== null && (
         <CommandEditor

@@ -109,7 +109,9 @@ export async function profile(env: Bindings, id: string): Promise<BotProfile> {
         value = await read();
     }
     if (!value) throw new Error("Missing bot profile");
-    return JSON.parse(value);
+    const bot: BotProfile = JSON.parse(value);
+    bot.rules.verificationDays ??= defaults.verificationDays;
+    return bot;
 }
 
 export async function identifyBots(env: Bindings) {

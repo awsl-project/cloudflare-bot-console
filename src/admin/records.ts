@@ -1,6 +1,7 @@
 import { ensureMembers } from "../messages/actor";
 import { reviewActors, type StoredActor } from "./actors";
 import { ensureActorColumn } from "../database";
+import { verificationDaysSql } from "../verification";
 import { discordId, discordMessageKey, isDiscordBot } from "../../shared/groups";
 import { groupKeySql, nicknameSql } from "../groups";
 import { Hono } from "hono";
@@ -25,7 +26,9 @@ records.get("/list/:kind", async (c) => {
             LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply AND parent.topic IS m.topic
             WHERE m.body IS NOT NULL`,
         verification: `SELECT bot_id||':'||chat_id AS scope,chat_id AS title,user_id AS sender,status AS state,
-            updated_at AS sent, message_id AS mid, status='pending' AND updated_at<=unixepoch()-300 AS overdue FROM verifications`,
+            CASE WHEN status='pending' THEN event_date ELSE updated_at END AS sent, message_id AS mid, verificationDays,
+            status='pending' AND event_date<=unixepoch()-86400*verificationDays AS overdue
+            FROM (SELECT *, ${verificationDaysSql} AS verificationDays FROM verifications)`,
     };
     if (!Object.hasOwn(queries, kind)) return c.notFound();
     if (kind === "reviews") await ensureActorColumn(c.env.DB);

@@ -12,7 +12,7 @@ import { effectiveRules, type Overrides, type BotStatus } from "../../shared/adm
 import { settings } from "../settings";
 import { syncMenu } from "../commands/telegram";
 import { audit } from "../audit";
-import { isMuted, releaseDisabledGroups, verificationStatus, Verification } from "../verification";
+import { isMuted, releaseDisabledGroups, verificationDaysSql, verificationStatus, Verification } from "../verification";
 
 export const bots = new Hono<HonoCustomType>();
 
@@ -34,7 +34,7 @@ bots.post("/verification/timeout", async (c) => {
     const row = await db.prepare(`
         UPDATE verifications SET status='verifying',updated_at=unixepoch()
         WHERE bot_id=? AND chat_id=? AND user_id=? AND message_id=?
-        AND status='pending' AND updated_at<=unixepoch()-300 RETURNING challenge
+        AND status='pending' AND event_date<=unixepoch()-86400*${verificationDaysSql} RETURNING challenge
     `).bind(Number(access.bot), chat, user, mid).first<{ challenge: string }>();
     if (!row) return c.text("Verification changed", 409);
     const removed = await api.banChatMember(chat, user, Math.floor(Date.now()/1000)+300).catch(() => false);

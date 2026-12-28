@@ -1,8 +1,9 @@
-import { libraryLimits, settingLimits, textLimits, type Settings, type Library } from "../shared/admin";
+import { libraryLimits, settingLimits, textLimits, verificationDayPresets, type Settings, type Library } from "../shared/admin";
 import { endpoint } from "./commands/webhook";
 
 export const defaults: Settings = {
     days: 30,
+    verificationDays: verificationDayPresets[0],
     count: 100000,
     cooldown: 60,
     adThreshold: 80,
@@ -81,7 +82,8 @@ export function updateSettings(current: Settings, patch: unknown, groups: string
         }
         if (Object.hasOwn(settingLimits, key)) {
             const k = key as keyof typeof settingLimits;
-            if (!Number.isSafeInteger(value) || value < 0 || value > settingLimits[k]) throw new Error(key);
+            const min = k === "verificationDays" ? 1 : 0;
+            if (!Number.isSafeInteger(value) || value < min || value > settingLimits[k]) throw new Error(key);
             next[k] = value;
             continue;
         }

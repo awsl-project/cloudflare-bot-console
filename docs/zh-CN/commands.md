@@ -53,7 +53,7 @@
 
 ## 保存与同步
 
-Telegram 保存到 D1 后立即更新菜单。`/start` 列出已启用命令。删除所有自定义命令后菜单只保留 `/start`，仍能使用 `/ping`。Discord 保存后[每个 Bot 手动同步一次](bots.md)，无需逐个服务器操作。没有配置频道也可以同步私聊菜单。
+Telegram 保存到 D1 后立即更新菜单。`/start` 列出已启用命令。私聊中的 `/verify` 用于[入群验证](bots.md)，同名自定义命令仅在群内生效。删除所有自定义命令后菜单只保留 `/start`，仍能使用 `/ping`。Discord 保存后[每个 Bot 手动同步一次](bots.md)，无需逐个服务器操作。没有配置频道也可以同步私聊菜单。
 
 控制台确认同步时附加 `&reset=1`。Discord 将 `/ping` 和已启用的自定义命令发布到[服务器和 Bot 私聊](https://docs.discord.com/developers/interactions/application-commands#interaction-contexts)（`contexts: [0, 1]`）。`/ask` 仅限服务器（`[0]`），启用了 AI 问答的频道才能调用内置答疑。Worker 先回读全局命令的名称、类型和范围，再清空已配置服务器的独立菜单并逐一验证。未配置服务器的独立菜单保持原样。API 请求省略 `reset=1` 时仅更新全局命令，不清理服务器菜单。
 

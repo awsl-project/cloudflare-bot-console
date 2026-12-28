@@ -111,32 +111,49 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         }
     });
 
-    bot.action(/^verify:(\d+):([a-f0-9-]{36})$/, async ctx => {
-        const [data, userId, challenge] = ctx.match;
+    bot.action(/^verify:(-?\d+):([a-f0-9-]{36})$/, async ctx => {
+        const [data, target, challenge] = ctx.match;
         const user = ctx.from;
-        const access = await resolveScope(env, ctx.botInfo.id + ":" + ctx.chat?.id);
-        if (!access) return ctx.answerCbQuery(chinese(user.language_code) ? "验证已失效" : "Verification has expired.");
-        const copy = await scopedSettings(env, access.owner, access.chat);
-        if (String(user.id) !== userId) {
-            return ctx.answerCbQuery(copy.onlyMember);
-        }
         const msg = ctx.callbackQuery.message;
-        const invalid = copy.unavailable;
-        if (!msg || !("text" in msg) || msg.from?.id !== ctx.botInfo.id || msg.chat.type !== "supergroup") {
-            return ctx.answerCbQuery(invalid);
-        }
-        const button = msg.reply_markup?.inline_keyboard[0]?.[0];
-        if (!button || !("callback_data" in button) || button.callback_data !== data) return ctx.answerCbQuery(invalid);
+        const expired = chinese(user.language_code) ? "验证已失效" : "Verification has expired.";
+        if (!msg || !("text" in msg) || msg.from?.id !== ctx.botInfo.id) return ctx.answerCbQuery(expired);
+        const keyboard = msg.reply_markup?.inline_keyboard ?? [];
+        const row = keyboard.findIndex(([button]) => button && "callback_data" in button && button.callback_data === data);
+        if (row < 0) return ctx.answerCbQuery(expired);
 
-        const session = new Verification(env.DB, ctx.telegram, msg.chat.id, user.id);
-        if (!await session.restore(challenge, msg.message_id)) return ctx.answerCbQuery(invalid);
-        const scope = ctx.botInfo.id + ":" + msg.chat.id;
-        await audit(env.DB, { scope, sender: String(user.id), mid: msg.message_id, rev: ctx.update.update_id },
+        let chat = msg.chat.id;
+        let mid = msg.message_id;
+        if (msg.chat.type === "private") {
+            if (chat !== user.id || !target.startsWith("-")) return ctx.answerCbQuery(expired);
+            chat = Number(target);
+            const pending = await env.DB.prepare(`
+                SELECT message_id FROM verifications WHERE bot_id=? AND chat_id=? AND user_id=? AND challenge=?
+                AND status='pending' AND message_id IS NOT NULL
+            `).bind(ctx.botInfo.id, chat, user.id, challenge).first<number>("message_id");
+            if (!pending) return ctx.answerCbQuery(expired);
+            mid = pending;
+        } else if (msg.chat.type !== "supergroup") return ctx.answerCbQuery(expired);
+
+        const scope = ctx.botInfo.id + ":" + chat;
+        const access = await resolveScope(env, scope);
+        if (!access?.verify) return ctx.answerCbQuery(expired);
+        const copy = await scopedSettings(env, access.owner, access.chat);
+        if (msg.chat.type === "supergroup" && String(user.id) !== target) return ctx.answerCbQuery(copy.onlyMember);
+        const session = new Verification(env.DB, ctx.telegram, chat, user.id);
+        if (!await session.restore(challenge, mid)) return ctx.answerCbQuery(copy.unavailable);
+        await audit(env.DB, { scope, sender: String(user.id), mid, rev: ctx.update.update_id },
             "verification", { result: "verified" });
-        await ctx.editMessageText(
+        await ctx.answerCbQuery(copy.success);
+        if (msg.chat.type === "private") {
+            const remaining = keyboard.filter((_, i) => i !== row);
+            const edit = remaining.length
+                ? ctx.editMessageReplyMarkup({ inline_keyboard: remaining })
+                : ctx.editMessageText(copy.success);
+            await edit.catch(() => console.warn("Could not update private verification message"));
+        }
+        await ctx.telegram.editMessageText(chat, mid, undefined,
             join(copy.verified.split("{user}"), mention(user.first_name, user)),
             { reply_markup: { inline_keyboard: [] } }
         ).catch(() => console.warn("Could not update verification message"));
-        return ctx.answerCbQuery(copy.success);
     });
 }
