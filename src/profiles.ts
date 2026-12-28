@@ -9,7 +9,7 @@ import {
     type Settings,
 } from "../shared/admin";
 import { groups } from "./groups";
-import { defaults, importSettings, settings, updateSettings } from "./settings";
+import { defaults, importSettings, previousVerificationPrompt, settings, updateSettings } from "./settings";
 import type { Bindings } from "./type";
 import { getTelegramTokens } from "./utils";
 
@@ -111,6 +111,7 @@ export async function profile(env: Bindings, id: string): Promise<BotProfile> {
     if (!value) throw new Error("Missing bot profile");
     const bot: BotProfile = JSON.parse(value);
     bot.rules.verificationDays ??= defaults.verificationDays;
+    if (bot.rules.verify === previousVerificationPrompt) bot.rules.verify = defaults.verify;
     return bot;
 }
 
