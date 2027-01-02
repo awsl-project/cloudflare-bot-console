@@ -162,6 +162,7 @@ const english: Record<string, string> = {
   管理员: "Administrator",
   管理密钥: "Admin key",
   退出登录: "Sign out",
+  发布说明: "Release notes",
   概览: "Overview",
   审核: "Reviews",
   记录: "History",

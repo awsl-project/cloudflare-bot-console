@@ -1,6 +1,6 @@
 import { Select } from "@/components/ui/select";
 import { tr, preference, setLanguage, locale } from "@/lib/i18n";
-import { Globe, ChevronsUpDown } from "lucide-react";
+import { Globe, ChevronDown } from "lucide-react";
 
 export function Language({ compact = false }: { compact?: boolean }) {
   const Control = compact ? "select" : Select;
@@ -8,7 +8,7 @@ export function Language({ compact = false }: { compact?: boolean }) {
     <label
       className={
         compact
-          ? "relative flex min-h-9 max-sm:min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-[13px] font-medium hover:bg-foreground/5 focus-within:ring-2 focus-within:ring-primary"
+          ? "relative flex min-h-9 max-sm:min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] px-2.5 text-[13px] font-medium hover:bg-foreground/5 focus-within:ring-2 focus-within:ring-primary"
           : "flex flex-wrap items-center gap-3 py-3"
       }
     >
@@ -22,7 +22,7 @@ export function Language({ compact = false }: { compact?: boolean }) {
       {compact ? (
         <>
           <span className="truncate">{locale === "zh-CN" ? "简体中文" : "English"}</span>
-          <ChevronsUpDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="size-3.5 text-muted-foreground" />
         </>
       ) : (
         tr("界面语言")

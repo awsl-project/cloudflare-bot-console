@@ -5,7 +5,6 @@ import { DatabaseSettings, Service } from "@/pages/configuration";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
-  ArrowUpRight,
   Bell,
   Menu,
   BookOpen,
@@ -19,6 +18,7 @@ import {
   RefreshCw,
   Inbox as InboxIcon,
   Sun,
+  Tag,
   UserRoundCheck,
   UserRound,
   PanelLeft,
@@ -37,6 +37,9 @@ import { Inbox } from "@/pages/inbox";
 import { Devices } from "@/pages/devices";
 import { Libraries } from "@/components/libraries";
 import { Settings } from "@/pages/settings";
+
+const repository = "https://github.com/awsl-project/cloudflare-bot-console";
+const footerLink = "inline-flex min-h-9 items-center gap-1 rounded-md px-2 hover:text-primary max-sm:min-h-11";
 
 export function App() {
   const language = useLanguage();
@@ -92,6 +95,8 @@ export function App() {
       </main>
     );
   if (!summary) return <Login error={error} theme={toggle} onLogin={() => refresh()} />;
+  const { accessEmail } = summary;
+  const domainStart = accessEmail?.lastIndexOf("@");
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col sidebar">
       <a href="/overview" onClick={() => setOpen(false)} className="flex h-[72px] w-fit shrink-0 items-center px-2">
@@ -128,31 +133,40 @@ export function App() {
           );
         })}
       </nav>
-      <footer className="shrink-0 border-t px-1 pt-4 pb-1">
-        <div className="flex items-center gap-2.5 px-1">
+      <footer className="shrink-0 border-t pt-3 pb-1">
+        <div className="flex items-center gap-2 px-1">
           <span
             aria-hidden="true"
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-slate-400 to-slate-500 text-base font-semibold text-white"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/12 text-sm font-semibold text-primary"
           >
-            {summary.accessEmail?.[0]?.toUpperCase() || <UserRound size={19} />}
+            {accessEmail?.[0]?.toUpperCase() || <UserRound size={18} />}
           </span>
-          <div className="min-w-0 flex-1">
-            <b className="block truncate text-[13px]" title={summary.accessEmail}>
-              {summary.accessEmail || tr("管理员")}
+          <div className="min-w-0 text-xs">
+            <b className="block font-semibold tracking-tight wrap-anywhere">
+              {accessEmail ? (
+                <>{accessEmail.slice(0, domainStart)}<wbr />{accessEmail.slice(domainStart)}</>
+              ) : tr("管理员")}
             </b>
-            <p className="truncate text-xs text-muted-foreground">
-              {summary.accessEmail ? "Cloudflare Access" : tr("管理密钥")}
+            <p className="mt-0.5 text-muted-foreground">
+              {accessEmail ? "Cloudflare Access" : tr("管理密钥")}
             </p>
           </div>
         </div>
-        <div className="mt-2 flex items-center gap-1">
+        <div
+          className={cn(
+            "mt-3 flex items-center gap-1 rounded-xl bg-foreground/5 p-0.5",
+            "[&_button]:rounded-[10px] [&_button]:text-muted-foreground",
+            "[&_button:hover]:text-primary [&_button:last-child:hover]:text-destructive",
+          )}
+        >
           <Language compact />
           {toggle}
+          <span className="h-4 border-l" />
           <IconButton
             label={tr("退出登录")}
             icon={LogOut}
             onClick={async () => {
-              if (summary.accessEmail) return location.replace("/cdn-cgi/access/logout");
+              if (accessEmail) return location.replace("/cdn-cgi/access/logout");
               try {
                 await api("logout", "POST");
                 location.replace("/");
@@ -162,16 +176,21 @@ export function App() {
             }}
           />
         </div>
-        <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
+        <div className="flex items-center justify-center gap-1 text-xs font-medium text-muted-foreground">
+          <a href={repository} target="_blank" rel="noopener noreferrer" className={footerLink}>
+            <img src="/github.svg" alt="" className="w-3.5 opacity-65 dark:invert" />
+            GitHub
+          </a>
+          <span className="h-3 border-l" />
           <a
-            href="https://github.com/awsl-project/cloudflare-bot-console"
+            href={`${repository}/releases/tag/v${appVersion}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-9 items-center gap-1 font-medium hover:text-primary max-sm:min-h-11"
+            title={tr("发布说明")}
+            className={footerLink}
           >
-            GitHub <ArrowUpRight aria-hidden size={14} />
+            <Tag aria-hidden size={13} /> v{appVersion}
           </a>
-          <span className="tabular-nums">v{appVersion}</span>
         </div>
       </footer>
     </div>
