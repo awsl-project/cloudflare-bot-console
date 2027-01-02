@@ -173,28 +173,22 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
         <Select
           aria-label={tr("群组与频道")}
           value={filters.group}
-          onChange={(e) => change({ ...filters, group: e.target.value, scope: "" })}
-        >
-          <option value="">{tr("全部群组")}</option>
-          {summary.groups.map((g) => (
-            <option key={groupKey(g)} value={groupKey(g)}>
-              {groupName(g, tr)}
-            </option>
-          ))}
-        </Select>
+          onValueChange={(group) => change({ ...filters, group, scope: "" })}
+          options={{
+            "": tr("全部群组"),
+            ...Object.fromEntries(summary.groups.map((g) => [groupKey(g), groupName(g, tr)])),
+          }}
+        />
         <Select
           className="max-sm:col-span-full"
           aria-label={tr("事件类型")}
           value={filters.event}
-          onChange={(e) => change({ ...filters, event: e.target.value })}
-        >
-          <option value="">{tr("全部事件")}</option>
-          {Object.entries(events).map(([k, v]) => (
-            <option key={k} value={k}>
-              {tr(v)}
-            </option>
-          ))}
-        </Select>
+          onValueChange={(event) => change({ ...filters, event })}
+          options={{
+            "": tr("全部事件"),
+            ...Object.fromEntries(Object.entries(events).map(([key, label]) => [key, tr(label)])),
+          }}
+        />
         <Button
           variant={advanced ? "secondary" : "ghost"}
           size="icon"

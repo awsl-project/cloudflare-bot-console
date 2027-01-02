@@ -84,22 +84,20 @@ function DiscordActions({ id, bot }: { id: string; bot: string }) {
   const [guild, channel] = id.split(":");
   const prefix = `https://discord.com/channels/${guild}/${channel}/`;
   const target = action === "delete" && value.startsWith(prefix) ? value.slice(prefix.length) : value;
-  const label = action === "delete" ? tr("删除消息") : action === "kick" ? tr("移出成员") : tr("封禁成员");
+  const actions: Record<string, string> = { delete: tr("删除消息"), kick: tr("移出成员"), ban: tr("封禁成员") };
+  const label = actions[action];
   const hint = action === "delete" ? tr("本频道消息链接或消息 ID") : tr("成员 ID");
   return (
     <div className="mt-2 grid gap-2 pb-4 sm:grid-cols-[auto_1fr_auto]">
       <Select
         aria-label={tr("手动管理")}
         value={action}
-        onChange={(e) => {
-          setAction(e.target.value);
+        options={actions}
+        onValueChange={(next) => {
+          setAction(next);
           setValue("");
         }}
-      >
-        <option value="delete">{tr("删除消息")}</option>
-        <option value="kick">{tr("移出成员")}</option>
-        <option value="ban">{tr("封禁成员")}</option>
-      </Select>
+      />
       <Input
         aria-label={hint}
         placeholder={hint}

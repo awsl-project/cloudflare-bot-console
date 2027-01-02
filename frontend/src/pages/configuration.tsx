@@ -31,7 +31,7 @@ type FieldProps = {
   error?: string;
 } & (
   | Omit<React.ComponentProps<"input">, "children">
-  | (React.ComponentProps<"select"> & { children: ReactNode })
+  | React.ComponentProps<typeof Select>
 );
 
 function Field({ label, hint, error, ...props }: FieldProps) {
@@ -45,7 +45,7 @@ function Field({ label, hint, error, ...props }: FieldProps) {
   return (
     <div className="field-row">
       <label htmlFor={id}>{label}</label>
-      {"children" in props ? (
+      {"options" in props ? (
         <Select {...props} {...attrs} />
       ) : (
         <Input
@@ -150,6 +150,7 @@ function AIFields({ summary }: { summary: Summary }) {
   const { services: s } = summary;
   const [protocol, setProtocol] = useState<Protocol>(s.protocol ?? "chat");
   const [model, setModel] = useState(summary.model);
+  const [format, setFormat] = useState<string>(s.classificationFormat ?? "json");
   const [effort, setEffort] = useState(s.effort ?? "");
   const id = model.trim();
   const levels = efforts(protocol, id);
@@ -162,17 +163,12 @@ function AIFields({ summary }: { summary: Summary }) {
         name="protocol"
         label={tr("API 协议")}
         value={protocol}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
-          setProtocol(e.target.value as Protocol);
+        options={Object.fromEntries(Object.entries(protocols).map(([key, item]) => [key, item.label]))}
+        onValueChange={(next) => {
+          setProtocol(next as Protocol);
           setEffort("");
         }}
-      >
-        {Object.entries(protocols).map(([key, item]) => (
-          <option key={key} value={key}>
-            {item.label}
-          </option>
-        ))}
-      </Field>
+      />
       <Field
         name="url"
         type="url"
@@ -200,25 +196,21 @@ function AIFields({ summary }: { summary: Summary }) {
       <Field
         name="classificationFormat"
         label={tr("分类输出格式")}
-        defaultValue={s.classificationFormat ?? "json"}
-      >
-        <option value="json_schema">{tr("JSON Schema（严格）")}</option>
-        <option value="json">{tr("JSON（兼容）")}</option>
-      </Field>
+        value={format}
+        onValueChange={setFormat}
+        options={{ json_schema: tr("JSON Schema（严格）"), json: tr("JSON（兼容）") }}
+      />
       <Field
         name="effort"
         label={protocol === "messages" ? tr("输出强度") : tr("推理强度")}
         value={value}
-        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEffort(e.target.value)}
+        onValueChange={setEffort}
+        options={{
+          ...(!fixed && { "": tr("模型默认") }),
+          ...Object.fromEntries(levels.map((level) => [level, level])),
+        }}
         hint={!temperature && protocol !== "messages" ? tr("选择 none 后可设置采样温度。") : undefined}
-      >
-        {!fixed && <option value="">{tr("模型默认")}</option>}
-        {levels.map((level) => (
-          <option key={level} value={level}>
-            {level}
-          </option>
-        ))}
-      </Field>
+      />
       {temperature && (
         <Field
           key={protocol}
